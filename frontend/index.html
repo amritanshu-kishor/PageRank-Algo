@@ -37,6 +37,16 @@
         </nav>
 
         <div class="header-status">
+            <!-- Competition Session Bar -->
+            <div id="competition-bar" class="competition-bar">
+                <span class="comp-timer-pill" title="Competition Countdown Timer">
+                    <span class="timer-icon">⏱️</span>
+                    <span id="comp-timer-display">15:00</span>
+                </span>
+                <button id="comp-timer-toggle-btn" class="btn btn-sm btn-secondary" title="Start/Pause Competition Timer">Start</button>
+                <button id="comp-reset-lock-btn" class="btn btn-sm btn-outline-danger" title="Reset Competition & Lock Workbench">🔒 Reset & Lock</button>
+            </div>
+
             <span id="backend-status-pill" class="status-pill status-offline" title="Backend Server Status">
                 <span id="status-dot" class="status-dot"></span>
                 <span id="backend-status-text">127.0.0.1:5000</span>
@@ -631,6 +641,27 @@
                 </div>
             </div>
         </section>
+    </div>
+
+    <!-- Competition Password Authentication Overlay -->
+    <div id="auth-modal-overlay" class="auth-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+        <div class="auth-modal-card">
+            <div class="auth-modal-header">
+                <div class="auth-lock-icon">🔒</div>
+                <h2 id="auth-modal-title">Competition Workbench Locked</h2>
+                <p class="auth-modal-subtitle">Authentication required to enter or resume the competition session. Timer runs without auto-locking during active competition.</p>
+            </div>
+            
+            <form id="auth-form" class="auth-modal-body">
+                <div class="field-group">
+                    <label for="auth-password-input" class="form-label">Password / Access Pass</label>
+                    <input type="password" id="auth-password-input" class="form-input" placeholder="Enter password to unlock" autocomplete="current-password" required>
+                </div>
+                <div id="auth-error-msg" class="auth-error-msg hidden" role="alert"></div>
+                <button type="submit" id="auth-submit-btn" class="btn btn-primary full-width">Unlock Competition Workbench</button>
+                <div class="auth-hint">Default passcode: <code>admin123</code></div>
+            </form>
+        </div>
     </div>
 
     <script src="script.js?v=20260923-app-shell"></script>

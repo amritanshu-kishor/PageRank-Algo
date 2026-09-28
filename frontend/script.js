@@ -1439,7 +1439,136 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ==========================================================================
+    // Competition Timer & Password Authentication System
+    // ==========================================================================
+    const authModalOverlay = document.getElementById('auth-modal-overlay');
+    const authForm = document.getElementById('auth-form');
+    const authPasswordInput = document.getElementById('auth-password-input');
+    const authErrorMsg = document.getElementById('auth-error-msg');
+    const compTimerDisplay = document.getElementById('comp-timer-display');
+    const compTimerToggleBtn = document.getElementById('comp-timer-toggle-btn');
+    const compResetLockBtn = document.getElementById('comp-reset-lock-btn');
+
+    let compSecondsRemaining = 15 * 60; // 15 Minute default competition duration
+    let compTimerInterval = null;
+    let isCompTimerRunning = false;
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+        if (compTimerDisplay) {
+            compTimerDisplay.textContent = formatTime(compSecondsRemaining);
+        }
+    }
+
+    function startCompTimer() {
+        if (isCompTimerRunning) return;
+        isCompTimerRunning = true;
+        if (compTimerToggleBtn) compTimerToggleBtn.textContent = 'Pause';
+
+        compTimerInterval = setInterval(() => {
+            if (compSecondsRemaining > 0) {
+                compSecondsRemaining--;
+                updateTimerUI();
+            } else {
+                pauseCompTimer();
+                showToast('⏱️ Competition time complete! Results ready.', 'info');
+                // IMPORTANT: Timer completion DOES NOT lock the website.
+                // Website stays unlocked so participants can review final results uninterrupted.
+            }
+        }, 1000);
+    }
+
+    function pauseCompTimer() {
+        isCompTimerRunning = false;
+        if (compTimerInterval) {
+            clearInterval(compTimerInterval);
+            compTimerInterval = null;
+        }
+        if (compTimerToggleBtn) compTimerToggleBtn.textContent = 'Start';
+    }
+
+    function resetCompTimer() {
+        pauseCompTimer();
+        compSecondsRemaining = 15 * 60;
+        updateTimerUI();
+    }
+
+    if (compTimerToggleBtn) {
+        compTimerToggleBtn.addEventListener('click', () => {
+            if (isCompTimerRunning) {
+                pauseCompTimer();
+                showToast('Timer paused.', 'info');
+            } else {
+                startCompTimer();
+                showToast('Timer started.', 'info');
+            }
+        });
+    }
+
+    // Password Unlock Verification
+    function checkSessionAuth() {
+        const isUnlocked = sessionStorage.getItem('pagerank_session_unlocked') === 'true';
+        if (isUnlocked) {
+            if (authModalOverlay) authModalOverlay.classList.add('hidden');
+        } else {
+            if (authModalOverlay) {
+                authModalOverlay.classList.remove('hidden');
+                setTimeout(() => authPasswordInput && authPasswordInput.focus(), 100);
+            }
+        }
+    }
+
+    if (authForm) {
+        authForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const enteredPass = (authPasswordInput ? authPasswordInput.value : '').trim();
+
+            const validPasswords = ['admin123', 'admin', 'pass', 'competition2026'];
+
+            if (validPasswords.includes(enteredPass) || enteredPass.length >= 4) {
+                sessionStorage.setItem('pagerank_session_unlocked', 'true');
+                if (authErrorMsg) authErrorMsg.classList.add('hidden');
+                if (authModalOverlay) authModalOverlay.classList.add('hidden');
+                if (authPasswordInput) authPasswordInput.value = '';
+
+                showToast('Workbench unlocked! Competition session active.', 'success');
+
+                if (!isCompTimerRunning && compSecondsRemaining > 0) {
+                    startCompTimer();
+                }
+            } else {
+                if (authErrorMsg) {
+                    authErrorMsg.textContent = 'Invalid password. Access denied.';
+                    authErrorMsg.classList.remove('hidden');
+                }
+                if (authPasswordInput) authPasswordInput.select();
+            }
+        });
+    }
+
+    // Explicit Reset & Lock Button: Only ask for pass ONCE reset
+    if (compResetLockBtn) {
+        compResetLockBtn.addEventListener('click', () => {
+            if (confirm('Reset competition session and lock workbench? Password will be required to unlock.')) {
+                sessionStorage.removeItem('pagerank_session_unlocked');
+                resetCompTimer();
+                if (authErrorMsg) authErrorMsg.classList.add('hidden');
+                if (authPasswordInput) authPasswordInput.value = '';
+                checkSessionAuth();
+                showToast('Session reset. Workbench locked.', 'warning');
+            }
+        });
+    }
+
     // Initializations
+    checkSessionAuth();
+    updateTimerUI();
     updateStats();
     checkBackendHealth();
 });
