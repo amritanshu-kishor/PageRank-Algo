@@ -28,6 +28,7 @@ backend/.env.*
 *.pid
 *.tmp
 *.bak
+.agents/
 
 # Editor and OS files
 .vscode/

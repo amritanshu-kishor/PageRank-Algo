@@ -8,16 +8,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const backendStatusText = document.getElementById('backend-status-text');
     const navTabs = document.querySelectorAll('.nav-tab');
     const viewPanels = document.querySelectorAll('.view-panel');
+    const themeButtons = document.querySelectorAll('.theme-btn');
+
+    // ==========================================================================
+    // Theme System & Dynamic Cytoscape Palette Sync
+    // ==========================================================================
+    function getThemeColors() {
+        const styles = getComputedStyle(document.documentElement);
+        return {
+            nodeBg: styles.getPropertyValue('--graph-node').trim() || '#3c3833',
+            edgeLine: styles.getPropertyValue('--graph-edge').trim() || '#8c877c',
+            topRank: styles.getPropertyValue('--graph-top').trim() || '#b38234',
+            bgCard: styles.getPropertyValue('--bg-card').trim() || '#ffffff',
+            text1: styles.getPropertyValue('--text-1').trim() || '#1f1b16',
+            accent: styles.getPropertyValue('--accent').trim() || '#b38234'
+        };
+    }
 
     // Cytoscape Canvas Initialization
+    const initialColors = getThemeColors();
     const cy = cytoscape({
         container: document.getElementById('cy'),
         style: [
             {
                 selector: 'node',
                 style: {
-                    'background-color': '#3c3833',
-                    'border-color': '#e6e3da',
+                    'background-color': initialColors.nodeBg,
+                    'border-color': initialColors.bgCard,
                     'border-width': 2,
                     'color': '#ffffff',
                     'font-family': "'IBM Plex Mono', monospace",
@@ -33,16 +50,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     'text-max-width': 130,
                     'text-valign': 'bottom',
                     'text-wrap': 'ellipsis',
-                    'transition-duration': '0.25s',
-                    'transition-property': 'width, height, background-color, border-color',
+                    'transition-duration': '0.35s',
+                    'transition-property': 'width, height, background-color, border-color, line-color',
                     'width': 48
                 }
             },
             {
                 selector: 'node.top-ranked',
                 style: {
-                    'background-color': '#b38234',
-                    'border-color': '#f7e9cc',
+                    'background-color': initialColors.topRank,
+                    'border-color': initialColors.topRank,
                     'color': '#ffffff'
                 }
             },
@@ -51,10 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 style: {
                     'arrow-scale': 1.15,
                     'curve-style': 'bezier',
-                    'line-color': '#8c877c',
-                    'target-arrow-color': '#8c877c',
+                    'line-color': initialColors.edgeLine,
+                    'target-arrow-color': initialColors.edgeLine,
                     'target-arrow-shape': 'triangle',
-                    'transition-duration': '0.25s',
+                    'transition-duration': '0.35s',
                     'transition-property': 'line-color, target-arrow-color, width',
                     'width': 2.2
                 }
@@ -62,8 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
             {
                 selector: 'edge.top-inbound',
                 style: {
-                    'line-color': '#b38234',
-                    'target-arrow-color': '#b38234',
+                    'line-color': initialColors.topRank,
+                    'target-arrow-color': initialColors.topRank,
                     'width': 4
                 }
             }
@@ -73,6 +90,82 @@ document.addEventListener('DOMContentLoaded', () => {
         userPanningEnabled: true,
         userZoomingEnabled: true
     });
+
+    function updateCytoscapeTheme() {
+        const colors = getThemeColors();
+        cy.style()
+            .selector('node')
+            .style({
+                'background-color': colors.nodeBg,
+                'border-color': colors.bgCard
+            })
+            .selector('node.top-ranked')
+            .style({
+                'background-color': colors.topRank,
+                'border-color': colors.topRank
+            })
+            .selector('edge')
+            .style({
+                'line-color': colors.edgeLine,
+                'target-arrow-color': colors.edgeLine
+            })
+            .selector('edge.top-inbound')
+            .style({
+                'line-color': colors.topRank,
+                'target-arrow-color': colors.topRank
+            })
+            .update();
+
+        if (lastComputedScores) {
+            animateGraph(lastComputedScores);
+        } else {
+            cy.nodes().forEach((node) => {
+                if (!node.hasClass('top-ranked')) {
+                    node.style('background-color', colors.nodeBg);
+                }
+            });
+            cy.edges().forEach((edge) => {
+                if (!edge.hasClass('top-inbound')) {
+                    edge.style({
+                        'line-color': colors.edgeLine,
+                        'target-arrow-color': colors.edgeLine
+                    });
+                }
+            });
+        }
+    }
+
+    function applyTheme(themeName, showNotification = false) {
+        document.documentElement.setAttribute('data-theme', themeName);
+        localStorage.setItem('pagerank_theme', themeName);
+        themeButtons.forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-theme') === themeName);
+        });
+        requestAnimationFrame(() => {
+            updateCytoscapeTheme();
+        });
+        if (showNotification) {
+            const prettyNames = {
+                ivory: 'Ivory',
+                white: 'Pure White',
+                black: 'Obsidian Black',
+                pink: 'Baby Pink',
+                green: 'Dark Forest Green'
+            };
+            showToast(`Theme switched to ${prettyNames[themeName] || themeName}.`, 'info', 2000);
+        }
+    }
+
+    themeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const theme = btn.getAttribute('data-theme');
+            applyTheme(theme, true);
+        });
+    });
+
+    // Restore saved theme on load
+    const savedTheme = localStorage.getItem('pagerank_theme') || 'ivory';
+    applyTheme(savedTheme, false);
 
     const addNodeBtn = document.getElementById('add-node-btn');
     const nodeInput = document.getElementById('node-name');
@@ -460,6 +553,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const clearScores = () => {
         lastComputedScores = null;
+        const colors = getThemeColors();
         cy.nodes().removeClass('top-ranked');
         cy.edges().removeClass('top-inbound');
         cy.nodes().forEach((node) => {
@@ -467,13 +561,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 'width': 48,
                 'height': 48,
                 'font-size': 11,
-                'background-color': '#3c3833'
+                'background-color': colors.nodeBg,
+                'border-color': colors.bgCard
             });
         });
         cy.edges().forEach((edge) => {
             edge.style({
-                'line-color': '#8c877c',
-                'target-arrow-color': '#8c877c',
+                'line-color': colors.edgeLine,
+                'target-arrow-color': colors.edgeLine,
                 'width': 2.2
             });
         });
@@ -687,6 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const values = Object.values(scores);
         const maxScore = Math.max(...values);
         const topNodeId = Object.entries(scores).sort((a, b) => b[1] - a[1])[0]?.[0];
+        const colors = getThemeColors();
 
         cy.nodes().removeClass('top-ranked');
         cy.edges().removeClass('top-inbound');
@@ -695,15 +791,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const score = scores[node.id()] || 0;
             const ratio = maxScore ? score / maxScore : 0;
             const size = 42 + ratio * 54;
+            const isTop = node.id() === topNodeId;
 
             node.style({
                 'width': size,
                 'height': size,
                 'font-size': 10 + ratio * 4,
-                'background-color': node.id() === topNodeId ? '#b38234' : '#3c3833'
+                'background-color': isTop ? colors.topRank : colors.nodeBg,
+                'border-color': isTop ? colors.topRank : colors.bgCard
             });
 
-            if (node.id() === topNodeId) {
+            if (isTop) {
                 node.addClass('top-ranked');
             }
         });
@@ -711,6 +809,17 @@ document.addEventListener('DOMContentLoaded', () => {
         cy.edges().forEach((edge) => {
             if (edge.target().id() === topNodeId) {
                 edge.addClass('top-inbound');
+                edge.style({
+                    'line-color': colors.topRank,
+                    'target-arrow-color': colors.topRank,
+                    'width': 4
+                });
+            } else {
+                edge.style({
+                    'line-color': colors.edgeLine,
+                    'target-arrow-color': colors.edgeLine,
+                    'width': 2.2
+                });
             }
         });
 
@@ -786,12 +895,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (inspMetricIter) inspMetricIter.textContent = iterations;
                 if (inspMetricStatus) {
                     inspMetricStatus.textContent = converged ? 'Converged' : 'Max Iters';
-                    inspMetricStatus.style.color = converged ? '#3c5e44' : '#9a3a3a';
+                    inspMetricStatus.style.color = converged ? 'var(--positive)' : 'var(--negative)';
                 }
                 if (inspMetricError) inspMetricError.textContent = final_error.toExponential(4);
                 if (inspMetricMass) {
                     inspMetricMass.textContent = totalMass.toFixed(8);
-                    inspMetricMass.style.color = Math.abs(totalMass - 1.0) < 1e-6 ? '#3c5e44' : '#9a3a3a';
+                    inspMetricMass.style.color = Math.abs(totalMass - 1.0) < 1e-6 ? 'var(--positive)' : 'var(--negative)';
                 }
 
                 // Build breakdown table rows safely using DOM methods
@@ -820,7 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const tdScore = document.createElement('td');
                         tdScore.textContent = score.toFixed(6);
                         if (index === 0) {
-                            tdScore.style.color = '#b38234';
+                            tdScore.style.color = 'var(--accent)';
                             tdScore.style.fontWeight = '700';
                         }
 
@@ -1199,7 +1308,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const tdShift = document.createElement('td');
                         tdShift.textContent = `|Δr| = ${rankShift}`;
                         if (rankShift > 0) {
-                            tdShift.style.color = '#b38234';
+                            tdShift.style.color = 'var(--accent)';
                             tdShift.style.fontWeight = '600';
                         }
 
